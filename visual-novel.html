@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>unimportant.art - visual-novel.html</title>
+<style>
+body { background: #000; color: #ccc; padding: 20px; line-height: 1.4; }
+a { color: #fff; text-decoration: none; cursor: pointer; }
+a:hover { text-decoration: underline; background: #333; }
+.layout { display: flex; gap: 20px; align-items: flex-start; max-width: 100%; margin: 0 auto; }
+.vn-container { flex: 1; min-width: 260px; border: 1px solid #444; padding: 20px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.stage { width: 870px; flex: none; border: 1px solid #444; background: #000; overflow: hidden; }
+.stage img { width: 100%; height: auto; display: block; }
+.speaker { color: #fff; margin-bottom: 8px; min-height: 1.4em; font-size: 2em; }
+.dialogue { min-height: 140px; white-space: pre-wrap; font-size: 2em; }
+.controls { display: flex; flex-direction: column; gap: 12px; white-space: nowrap; font-size: 2em; border: 1px solid #444; padding: 20px; text-align: center; user-select: none; -webkit-user-select: none; }
+.nav-bar { display: flex; flex-direction: column; gap: 8px; }
+.player { display: flex; justify-content: center; gap: 16px; }
+.player-col { display: flex; flex-direction: column; gap: 4px; }
+.choices { display: flex; flex-direction: column; gap: 6px; }
+.choice-item { margin: 0; }
+.disabled { color: #555; cursor: default; }
+.disabled:hover { text-decoration: none; background: transparent; }
+.flash { border-color: #fff; }
+</style>
+</head>
+<body>
+<pre><a href="index.html">[DIR] index</a>
+
+<div class="layout"><div id="vn" class="vn-container" onclick="step(1)"><div id="speaker" class="speaker"></div><div id="dialogue" class="dialogue"></div></div><div class="stage"><img id="bg" src="images/bg_0007.webp" alt=""></div><div class="controls"><div class="nav-bar"><div>[ <a id="next" onclick="step(1)">&gt;</a> ]</div><div>[ <a id="prev" onclick="step(-1)">&lt;</a> ]</div><hr style="border: 0; border-top: 1px solid #444; width: 100%; margin: 4px 0;"><div>[ <a id="load" onclick="loadState()">^</a> ]</div><div>[ <a id="save" onclick="saveState()">v</a> ]</div><hr style="border: 0; border-top: 1px solid #444; width: 100%; margin: 4px 0;"><div class="player"><div class="player-col"><div><a onclick="nextTrack()">&gt;&gt;</a></div><div><a onclick="pauseAudio()">||</a></div><div><a onclick="playAudio()">&gt;</a></div><div><a onclick="prevTrack()">&lt;&lt;</a></div></div><div class="player-col"><div><a id="vol4" onclick="setVol(4)">0</a></div><div><a id="vol3" onclick="setVol(3)">I</a></div><div><a id="vol2" onclick="setVol(2)">I</a></div><div><a id="vol1" onclick="setVol(1)">I</a></div></div></div></div><div id="choices" class="choices"></div></div></div>
+</pre>
+
+<script>
+const STORAGE_KEY = 'unimportant_vn_save';
+
+const nameColors = [
+  '#74a380',
+  '#a2a374',
+  '#a37474',
+  '#74a0a3',
+  '#8d74a3'
+];
+
+function shuffle(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+const shuffledColors = shuffle(nameColors);
+const speakerColorMap = {};
+let nextColorIndex = 0;
+
+function getSpeakerColor(name) {
+  if (!name) return '';
+  if (!speakerColorMap[name]) {
+    speakerColorMap[name] = shuffledColors[nextColorIndex % shuffledColors.length];
+    nextColorIndex++;
+  }
+  return speakerColorMap[name];
+}
+
+const script = [
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'Here we go. Who was I?' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'Quick!' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'Don’t answer that-- or. . . do. I don’t know. I don’t know what the answer is. I’m trying to remember that right now, so please bear with me.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: '. . .' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'I had a face.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'I didn’t like it that much, but other people did. They’d tell me they liked it. They’d variably say:' },
+  { bg: 'images/bg_0007.webp', speaker: 'Ensemble', monologue: false, track: 1, text: 'Oh wow, what pretty eyelashes! I wish mine were that long. . . and that hair? Gosh, I wish I had hair like that.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'Or. . .' },
+  { bg: 'images/bg_0007.webp', speaker: 'Ensemble', monologue: false, track: 1, text: 'Intimidatingly attractive, yeah, it’s kind of offputting.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'I’m not even joking about that last one either. Yeah, starting to remember. . . all that. I don’t think it really mattered all that much, considering my job. My job-- which was to. . .' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: 'Gosh dangit.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 1, text: '. . .' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: null, text: 'Oh yeah, that reminds me. I couldn’t ever curse. It’s not like I was physically incapable of swearing, and I always felt pretty goofy saying ‘heck’ and ‘darn’, but I sure as heck sounded a lot more goofy if I ever tried to say the F word. It just didn’t come out right. I guess it’s not something I was wired for.' },
+  { bg: 'images/bg_0044.webp', speaker: '', monologue: false, track: 0, trackLimit: 7.5, stretchTail: 1, stretchDuration: 8, text: '[[ CHAPTER 1 ]]' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: '. . .' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Come oooooonnnnnn. . . you can do a million other things, but you can’t do /that/?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'Uh-- I guess not, no. Sorry.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Don’t apologise. It’s not a big deal, just a bit weird is all. I’ll do it for you-- scoot.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'I scooted (scote?) over to my left and cast my gaze upon Myrna, the woman who got me the invite to go to this party we were already late for. I was sat on the edge of a tiny little bed in the midst of an equally tiny college dorm room. Well. . . not quite as tiny as the bed, I suppose. Dang near close, though.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'Myrna was tying my shoe laces. I knew how to tie my shoes of course, but these ones went up real’ high. It’s not the sort of thing I had in my wardrobe, really. I was wearing Myrna’s clothes, after all. I probably could’ve figured it out on my own, but I was procrastinating, and she was in a hurry.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'You look hot.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: '. . . Thanks, haha-- um. . . likewise. More so, even. -- . . . Sorry, I didn’t mean to--' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'I find myself cut off by an errant chuckle from below.\n-- Also, I’m going to be switching tenses from past to present, I mean, I’m kind of reliving my memories here, so can you blame me? I’m monologuing in my own head. I don’t think anyone’s listening.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'It’s cool, it’s not like I mind a little compliment. Just ‘cause I’m your boss’s daughter doesn’t mean you’ve gotta act all formal. We’re friends, remember?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'Right, right. S--. . . ssssplendid! Heheh. . .' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'That was a close one. Almost apologised again. Myrna rolled her eyes, but we both had a bit of a giggle over it.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'I reckon we look about the same age, too, even though you’re younger. How ‘bout that? Making me feel young again at the grand old age of twenty-two.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'Ah, yeah well. . . it’s not exactly a fair comparison, is it?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Yep!' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'She’d finished up with the laces by now, standing to her full height, striking a pose with one hand on her hip and the other stuck out to proffer assistance.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'But life ain’t fair! You got a lot to learn, kid.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'I smiled as I took her hand and allowed her to pull me up to my feet. I’m really light, so it wasn’t a tough job. Lighter than she was, even though I was taller. And she was skinny.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'Something felt a little wrong about the way she treated me. It was really kind-- kind of personal in a way I wasn’t used to. I tried not to think about that.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'I looked into the full-length mirror she had hung up on her door and held my arms out aside myself for a moment before letting them flap back against my sides like an embarrassed penguin.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'I had a dumb smile on my face, and my glasses were really out of place. They were giving ‘1930s scientist’, but the rest of the garb that adorned my lithe coat-hanger frame was giving ‘party goth’, whatever that means. I guess it actually kind of fit, now that I think back on it. I didn’t see it that way at the time, and it showed on my face.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'You wanna lose the glasses?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'H-huh? No, no I. . . probably need them, hah. . . Just wish they’d give me something less round, for versatility.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: '‘Company healthcare’, am I right?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'Haha, yeah, yeah-- it’s kinda. . . ‘one-size-fits-all’, isn’t it?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Oh I /know/, babe. My dad tried to get me to see the same ‘doctor’ you do for a while when I was in high school.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'Wait, /really/?' },
+  { bg: 'images/bg_0007.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Yeah! I know, /right/? It’s like-- not even the same--' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'She gestured to herself with flailing hands, then she gestured to me, also with flailing hands.' },
+  { bg: 'images/bg_0007.webp', speaker: 'Me', monologue: false, track: 2, text: 'Yeah, completely different. Not even applicable.' },
+  { bg: 'images/bg_0007.webp', speaker: '', monologue: true, track: 2, text: 'We didn’t need to say anything more on that subject, it was just so obvious that we didn’t even need to say why it didn’t make any sense, and we were both dumbfounded by it. But we laughed for a bit at that which we didn’t understand.' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: '.' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: '. .' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: '. . .' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'The party in question was being held at some kind of an abandoned building somewhere. I was just staring out the window in the car as we passed under powerlines on the edge of town. I didn’t get out much, so more or less every street was new to me.' },
+  { bg: 'images/bg_0046.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'So, you ever been to a party before?' },
+  { bg: 'images/bg_0046.webp', speaker: 'Me', monologue: false, track: 2, text: 'Well, uhhh. . .' },
+  { bg: 'images/bg_0046.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Birthdays don’t count, especially not when your mom drives you there!' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'She laughs at her own joke. A clever one, ‘cause it was a ridiculous notion for multiple reasons.' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'That’s not what I was thinking about, but I smiled and nodded along. I find it so hard to believe that she’s treating this whole thing so normally. Is she just-- I can’t even imagine what she’s thinking. I didn’t even try at the time, but it’s irksome to me now that I still can’t figure it out, even after all I’ve learned since then.' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'Maybe she was just amusing herself. That’s what humans do, right. . ? I should really know this stuff, but it’s not like they teach you. And it’s not like it comes pre-installed. Not for me, anyway. It probably did for Myrna.' },
+  { bg: 'images/bg_0046.webp', speaker: 'Me', monologue: false, track: 2, text: 'So uh. . . actually, there’s going to be alcohol, right? I take it that people might. . . offer me some? I guess I’ve got to let them know that I can’t really like-- uh. . . y’know. Drink.' },
+  { bg: 'images/bg_0046.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Pff. . . yeah, I mean, they’ll probs smile at you and say: ‘oh, well. . . that’s cool, congrats!’. Like being sober is anything to be proud of, laaaaaaame!' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'I didn’t know how to respond to that, so I just awkwardly smiled at her as we pulled up to the spot. She seemed to realise how insensitive that might’ve sounded when she saw my face, and she rushed to amend her words post-haste thereafter.' },
+  { bg: 'images/bg_0046.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Oh-- I was only joking! There’s nothin’ wrong with not drinking, it’ll just make you seem. . . mysterious. Maybe a lil’ artistic. Maybe a lil’ autistic~. Who says ya’ can’t have both, after all!' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'Another chuckle, one I joined her in. It was all too real to be good-- er. Too good to be true. But it felt so real to me then. I almost totally shook the feeling deep down that things would inevitably go very wrong, eventually. I guess they always do.' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'Everyone dies, and that could be seen as a bad thing, but anyone who’s smart will tell you it’s actually great.' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'Incidentally, I had death on my mind as well as I stepped out of the passenger’s side door a bit too far for comfort on a busy road. My handler grabbed me by the collar and jerked me back from some hunk of steel blaring its horn at me, and I fell back into her embrace, whereupon she wrapped her arms about my waist and pulled me aside.' },
+  { bg: 'images/bg_0046.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'PFF. . . c’mon Ditzy, you tryna get yourself killed??' },
+  { bg: 'images/bg_0046.webp', speaker: '', monologue: true, track: 2, text: 'I guess I’m Ditzy now.' },
+  { bg: 'images/bg_0046.webp', speaker: 'Me', monologue: false, track: 2, text: 'UH-- No! But-- I’ll be more careful next time.' },
+  { bg: 'images/bg_0043.webp', speaker: '', monologue: true, track: 2, text: 'Still chuckling, she took my wrist and started dragging me down a line of parked cars towards a particular segment of an empty field where she knew the action to be.' },
+  { bg: 'images/bg_0043.webp', speaker: '', monologue: true, track: 2, text: 'I should clarify: I probably wouldn’t have been hit even if she didn’t pull me back, but I was glad she did. Something about it. . . I was aroused by it.' },
+  { bg: 'images/bg_0043.webp', speaker: '', monologue: true, track: 2, text: 'I don’t know why I was created with lust. I’m pretty sure I can’t have kids. Just another thing about this dumb body of mine. I guess other people can’t relate, for the most part, like Myrna. So it would make sense for her. I kinda’ hoped she felt it for me too, but I wasn’t about to go and ask a question like that. She did say I looked hot, though. . .' },
+  { bg: 'images/bg_0043.webp', speaker: '', monologue: true, track: 2, text: '. . .' },
+  { bg: 'images/bg_0043.webp', speaker: 'Ensemble', monologue: false, track: 2, text: 'Cash or QR, either works for me.' },
+  { bg: 'images/bg_0043.webp', speaker: 'Myrna', monologue: false, track: 2, text: 'Cash it is!' },
+  { bg: 'images/bg_0043.webp', speaker: 'Ensemble', monologue: false, track: 2, text: 'Oh-- really? Damn, you’d be the first. Uh, let me just-- one sec.' },
+  { bg: 'images/bg_0043.webp', speaker: '', monologue: true, track: 2, text: 'The guy who was sitting on a few plastic pallets in front of a folding plastic table was reaching into a duffle bag for something, probably a place to put the money. I looked at Myrna like I was worried she’d ask me to pay.' },
+  { bg: 'images/bg_0043.webp', speaker: 'Me', monologue: false, track: 2, text: 'I gotcha, Ditzy.' },
+  { bg: 'images/bg_0043.webp', speaker: '', monologue: true, track: 2, text: 'She shot me some finger guns.' }
+];
+
+let index = 0;
+let lastAudioKey = '';
+let renderToken = 0;
+
+function showText(entry, speakerEl, dialogueEl) {
+  speakerEl.textContent = entry.speaker || '';
+  speakerEl.style.color = getSpeakerColor(entry.speaker);
+  dialogueEl.textContent = '';
+
+  if (entry.monologue) {
+    const em = document.createElement('em');
+    em.textContent = entry.text;
+    dialogueEl.appendChild(em);
+  } else {
+    dialogueEl.textContent = entry.text;
+  }
+}
+
+function render() {
+  const token = ++renderToken;
+  const entry = script[index];
+  const bgEl = document.getElementById('bg');
+  const speakerEl = document.getElementById('speaker');
+  const dialogueEl = document.getElementById('dialogue');
+  const prevEl = document.getElementById('prev');
+  const nextEl = document.getElementById('next');
+  const choicesEl = document.getElementById('choices');
+  const loadEl = document.getElementById('load');
+
+  const audioKey = String(entry.track) + ':' + String(entry.trackLimit || '');
+  if (audioKey !== lastAudioKey) {
+    lastAudioKey = audioKey;
+    audio.playbackRate = 1;
+    isStretching = false;
+    stretchAudio.pause();
+    if (entry.track === null) {
+      scriptStopped = true;
+      currentTrackLimit = null;
+      currentStretchTail = 0;
+      currentStretchDuration = 0;
+      audio.pause();
+      audio.currentTime = 0;
+    } else {
+      scriptStopped = false;
+      currentTrackLimit = typeof entry.trackLimit === 'number' ? entry.trackLimit : null;
+      currentStretchTail = typeof entry.stretchTail === 'number' ? entry.stretchTail : 0;
+      currentStretchDuration = typeof entry.stretchDuration === 'number' ? entry.stretchDuration : 0;
+      audio.loop = currentTrackLimit === null;
+      if (trackIndex !== entry.track || currentTrackLimit !== null || !audio.src) {
+        loadTrack(entry.track);
+      }
+      if (currentTrackLimit !== null && currentStretchTail > 0 && currentStretchDuration > 0) {
+        stretchAudio.src = audio.src;
+        stretchAudio.volume = audio.volume;
+        stretchAudio.preservesPitch = true;
+        stretchAudio.mozPreservesPitch = true;
+        stretchAudio.webkitPreservesPitch = true;
+        stretchAudio.playbackRate = currentStretchTail / currentStretchDuration;
+        stretchAudio.currentTime = currentTrackLimit - currentStretchTail;
+      }
+      if (!userPaused) playAudio();
+    }
+  }
+
+  if (entry.bg && bgEl.getAttribute('src') !== entry.bg) {
+    speakerEl.textContent = '';
+    dialogueEl.textContent = '';
+    bgEl.onload = function () {
+      if (token === renderToken) {
+        showText(entry, speakerEl, dialogueEl);
+      }
+    };
+    bgEl.setAttribute('src', entry.bg);
+  } else {
+    bgEl.onload = null;
+    showText(entry, speakerEl, dialogueEl);
+  }
+
+  prevEl.className = index <= 0 ? 'disabled' : '';
+  nextEl.className = (index >= script.length - 1 || (entry.choices && entry.choices.length > 0)) ? 'disabled' : '';
+
+  choicesEl.textContent = '';
+  if (entry.choices && entry.choices.length > 0) {
+    entry.choices.forEach(function (c) {
+      const row = document.createElement('div');
+      row.className = 'choice-item';
+      const link = document.createElement('a');
+      link.textContent = c.label;
+      link.onclick = function () {
+        if (typeof c.target === 'number' && c.target >= 0 && c.target < script.length) {
+          index = c.target;
+          render();
+        }
+      };
+      row.appendChild(document.createTextNode('[ '));
+      row.appendChild(link);
+      row.appendChild(document.createTextNode(' ]'));
+      choicesEl.appendChild(row);
+    });
+  }
+
+  loadEl.className = localStorage.getItem(STORAGE_KEY) === null ? 'disabled' : '';
+}
+
+function step(delta) {
+  const entry = script[index];
+  if (delta > 0 && entry.choices && entry.choices.length > 0) return;
+  const target = index + delta;
+  if (target < 0 || target >= script.length) return;
+  index = target;
+  render();
+}
+
+function flashBox() {
+  const box = document.getElementById('vn');
+  box.classList.add('flash');
+  setTimeout(function () {
+    box.classList.remove('flash');
+  }, 150);
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, String(index));
+  flashBox();
+  render();
+}
+
+function loadState() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === null) return;
+  const parsed = parseInt(saved, 10);
+  if (!isNaN(parsed) && parsed >= 0 && parsed < script.length) {
+    index = parsed;
+    flashBox();
+    render();
+  }
+}
+
+const tracks = [
+  'sounds/Shostakovich plays Prelude and Fugue No. 12 in G sharp minor.mp3',
+  'sounds/Shostakovich plays Prelude and Fugue No. 4 in E minor.mp3',
+  'sounds/Shostakovich plays Prelude and Fugue No.1 in C.mp3'
+];
+
+const audio = new Audio();
+audio.loop = true;
+const stretchAudio = new Audio();
+let trackIndex = -1;
+let userPaused = false;
+let currentTrackLimit = null;
+let currentStretchTail = 0;
+let currentStretchDuration = 0;
+let isStretching = false;
+let scriptStopped = false;
+
+function loadTrack(idx) {
+  trackIndex = (idx + tracks.length) % tracks.length;
+  audio.playbackRate = 1;
+  isStretching = false;
+  audio.src = encodeURI(tracks[trackIndex]);
+}
+
+function playAudio() {
+  userPaused = false;
+  scriptStopped = false;
+  audio.play().catch(function () {});
+}
+
+function pauseAudio() {
+  userPaused = true;
+  audio.pause();
+  stretchAudio.pause();
+}
+
+function nextTrack() {
+  currentTrackLimit = null;
+  currentStretchTail = 0;
+  currentStretchDuration = 0;
+  isStretching = false;
+  scriptStopped = false;
+  audio.playbackRate = 1;
+  stretchAudio.pause();
+  audio.loop = true;
+  loadTrack(trackIndex + 1);
+  playAudio();
+}
+
+function prevTrack() {
+  currentTrackLimit = null;
+  currentStretchTail = 0;
+  currentStretchDuration = 0;
+  isStretching = false;
+  scriptStopped = false;
+  audio.playbackRate = 1;
+  stretchAudio.pause();
+  audio.loop = true;
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+    playAudio();
+  } else {
+    loadTrack(trackIndex - 1);
+    playAudio();
+  }
+}
+
+function setVol(level) {
+  audio.volume = level * 0.25;
+  stretchAudio.volume = audio.volume;
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('vol' + i).textContent = i === level ? '0' : 'I';
+  }
+}
+
+audio.addEventListener('timeupdate', function () {
+  if (currentTrackLimit !== null) {
+    if (!isStretching && currentStretchTail > 0 && currentStretchDuration > 0 && audio.currentTime >= currentTrackLimit - 1) {
+      isStretching = true;
+      stretchAudio.play().catch(function () {});
+    }
+    if (audio.currentTime >= currentTrackLimit) {
+      audio.pause();
+      if (!isStretching) {
+        scriptStopped = true;
+        currentTrackLimit = null;
+        currentStretchTail = 0;
+        currentStretchDuration = 0;
+      }
+    }
+  }
+});
+
+stretchAudio.addEventListener('timeupdate', function () {
+  if (currentTrackLimit !== null && stretchAudio.currentTime >= currentTrackLimit) {
+    stretchAudio.pause();
+    isStretching = false;
+    scriptStopped = true;
+    currentTrackLimit = null;
+    currentStretchTail = 0;
+    currentStretchDuration = 0;
+  }
+});
+
+document.addEventListener('click', function () {
+  if (!userPaused && !scriptStopped && audio.paused) {
+    audio.play().catch(function () {});
+  }
+}, { once: true });
+
+setVol(1);
+render();
+</script>
+
+</body>
+</html>
