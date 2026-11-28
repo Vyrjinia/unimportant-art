@@ -8,8 +8,13 @@ a { color: #fff; text-decoration: none; cursor: pointer; }
 a:hover { text-decoration: underline; background: #333; }
 .layout { display: flex; gap: 20px; align-items: flex-start; max-width: 100%; margin: 0 auto; }
 .vn-container { flex: 1; min-width: 260px; border: 1px solid #444; padding: 20px; cursor: pointer; user-select: none; -webkit-user-select: none; }
-.stage { width: 870px; flex: none; border: 1px solid #444; background: #000; overflow: hidden; }
-.stage img { width: 100%; height: auto; display: block; }
+.stage { position: relative; width: 870px; flex: none; border: 1px solid #444; background: #000; overflow: hidden; }
+#bg { width: 100%; height: auto; display: block; }
+.sprite { position: absolute; bottom: 0; max-height: 90%; max-width: 48%; width: auto; height: auto; pointer-events: none; display: none; }
+#face-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; opacity: 0.01; pointer-events: none; display: none; }
+#face-overlay img { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 466.6667%; width: auto; display: block; }
+#title-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: 'Courier New', Courier, monospace; font-weight: normal; font-style: italic; font-size: 120px; line-height: 1.4; color: #000; pointer-events: none; }
+#title-overlay span { visibility: hidden; }
 .speaker { color: #fff; margin-bottom: 8px; min-height: 1.4em; font-size: 2em; }
 .dialogue { min-height: 140px; white-space: pre-wrap; font-size: 2em; }
 .controls { display: flex; flex-direction: column; gap: 12px; white-space: nowrap; font-size: 2em; border: 1px solid #444; padding: 20px; text-align: center; user-select: none; -webkit-user-select: none; }
@@ -26,7 +31,7 @@ a:hover { text-decoration: underline; background: #333; }
 <body>
 <pre><a href="index.html">[DIR] index</a>
 
-<div class="layout"><div id="vn" class="vn-container" onclick="step(1)"><div id="speaker" class="speaker"></div><div id="dialogue" class="dialogue"></div></div><div class="stage"><img id="bg" src="images/bg_0007.webp" alt=""></div><div class="controls"><div class="nav-bar"><div>[ <a id="next" onclick="step(1)">&gt;</a> ]</div><div>[ <a id="prev" onclick="step(-1)">&lt;</a> ]</div><hr style="border: 0; border-top: 1px solid #444; width: 100%; margin: 4px 0;"><div>[ <a id="load" onclick="loadState()">^</a> ]</div><div>[ <a id="save" onclick="saveState()">v</a> ]</div><hr style="border: 0; border-top: 1px solid #444; width: 100%; margin: 4px 0;"><div class="player"><div class="player-col"><div><a onclick="nextTrack()">&gt;&gt;</a></div><div><a onclick="pauseAudio()">||</a></div><div><a onclick="playAudio()">&gt;</a></div><div><a onclick="prevTrack()">&lt;&lt;</a></div></div><div class="player-col"><div><a id="vol4" onclick="setVol(4)">0</a></div><div><a id="vol3" onclick="setVol(3)">I</a></div><div><a id="vol2" onclick="setVol(2)">I</a></div><div><a id="vol1" onclick="setVol(1)">I</a></div></div></div></div><div id="choices" class="choices"></div></div></div>
+<div class="layout"><div id="vn" class="vn-container" onclick="step(1)"><div id="speaker" class="speaker"></div><div id="dialogue" class="dialogue"></div></div><div class="stage"><img id="bg" src="images/bg_0007.webp" alt=""><div id="face-overlay"><img src="images/me.png" alt=""></div><div id="title-overlay"><span id="title-w1">unimportant</span><span id="title-w2">visual</span><span id="title-w3">novel</span></div><img id="sprite-myrna" class="sprite" src="images/myrna.png" alt=""><img id="sprite-me" class="sprite" src="images/me.png" alt=""></div><div class="controls"><div class="nav-bar"><div>[ <a id="next" onclick="step(1)">&gt;</a> ]</div><div>[ <a id="prev" onclick="step(-1)">&lt;</a> ]</div><hr style="border: 0; border-top: 1px solid #444; width: 100%; margin: 4px 0;"><div>[ <a id="load" onclick="loadState()">^</a> ]</div><div>[ <a id="save" onclick="saveState()">v</a> ]</div><hr style="border: 0; border-top: 1px solid #444; width: 100%; margin: 4px 0;"><div class="player"><div class="player-col"><div><a onclick="nextTrack()">&gt;&gt;</a></div><div><a onclick="pauseAudio()">||</a></div><div><a onclick="playAudio()">&gt;</a></div><div><a onclick="prevTrack()">&lt;&lt;</a></div></div><div class="player-col"><div><a id="vol4" onclick="setVol(4)">0</a></div><div><a id="vol3" onclick="setVol(3)">I</a></div><div><a id="vol2" onclick="setVol(2)">I</a></div><div><a id="vol1" onclick="setVol(1)">I</a></div></div></div></div><div id="choices" class="choices"></div></div></div>
 </pre>
 
 <script>
@@ -146,7 +151,104 @@ let index = 0;
 let lastAudioKey = '';
 let renderToken = 0;
 
-function showText(entry, speakerEl, dialogueEl) {
+let titleTimers = [];
+
+function resetTitleWords() {
+  for (let i = 0; i < titleTimers.length; i++) {
+    clearTimeout(titleTimers[i]);
+  }
+  titleTimers = [];
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById('title-w' + i).style.visibility = 'hidden';
+  }
+}
+
+function startTitleSequence() {
+  resetTitleWords();
+  for (let i = 1; i <= 3; i++) {
+    (function (idx) {
+      titleTimers.push(setTimeout(function () {
+        document.getElementById('title-w' + idx).style.visibility = 'visible';
+      }, (idx - 1) * 2000));
+    })(i);
+  }
+}
+
+function hideSprites() {
+  document.getElementById('sprite-myrna').style.display = 'none';
+  document.getElementById('sprite-me').style.display = 'none';
+  document.getElementById('face-overlay').style.display = 'none';
+  document.getElementById('title-overlay').style.display = 'none';
+  resetTitleWords();
+}
+
+function updateSprites(slideIndex) {
+  const titleEl = document.getElementById('title-overlay');
+  if (slideIndex === 13) {
+    if (titleEl.style.display !== 'flex') {
+      titleEl.style.display = 'flex';
+      startTitleSequence();
+    }
+  } else {
+    titleEl.style.display = 'none';
+    resetTitleWords();
+  }
+
+  const faceEl = document.getElementById('face-overlay');
+  if (slideIndex >= 4 && slideIndex < 12) {
+    faceEl.style.display = 'block';
+    faceEl.style.opacity = String((slideIndex - 3) * 0.01);
+  } else {
+    faceEl.style.display = 'none';
+  }
+
+  const currentBg = script[slideIndex].bg;
+  let start = slideIndex;
+  while (start > 0 && script[start - 1].bg === currentBg) {
+    start--;
+  }
+  let hasMyrna = false;
+  let hasMe = false;
+  for (let i = start; i <= slideIndex; i++) {
+    if (script[i].speaker === 'Myrna') hasMyrna = true;
+    if (script[i].speaker === 'Me') hasMe = true;
+  }
+  const myrnaEl = document.getElementById('sprite-myrna');
+  const meEl = document.getElementById('sprite-me');
+  const entry = script[slideIndex];
+
+  myrnaEl.style.opacity = (!entry.monologue && entry.speaker === 'Myrna') ? '1' : '0.75';
+  meEl.style.opacity = (!entry.monologue && entry.speaker === 'Me') ? '1' : '0.75';
+
+  if (hasMyrna && hasMe) {
+    myrnaEl.style.display = 'block';
+    myrnaEl.style.left = '14%';
+    myrnaEl.style.right = 'auto';
+    myrnaEl.style.transform = 'none';
+    meEl.style.display = 'block';
+    meEl.style.left = 'auto';
+    meEl.style.right = '14%';
+    meEl.style.transform = 'none';
+  } else if (hasMyrna) {
+    myrnaEl.style.display = 'block';
+    myrnaEl.style.left = '50%';
+    myrnaEl.style.right = 'auto';
+    myrnaEl.style.transform = 'translateX(-50%)';
+    meEl.style.display = 'none';
+  } else if (hasMe) {
+    meEl.style.display = 'block';
+    meEl.style.left = '50%';
+    meEl.style.right = 'auto';
+    meEl.style.transform = 'translateX(-50%)';
+    myrnaEl.style.display = 'none';
+  } else {
+    myrnaEl.style.display = 'none';
+    meEl.style.display = 'none';
+  }
+}
+
+function showText(entry, speakerEl, dialogueEl, slideIndex) {
+  updateSprites(slideIndex);
   speakerEl.textContent = entry.speaker || '';
   speakerEl.style.color = getSpeakerColor(entry.speaker);
   dialogueEl.textContent = '';
@@ -207,17 +309,18 @@ function render() {
   }
 
   if (entry.bg && bgEl.getAttribute('src') !== entry.bg) {
+    hideSprites();
     speakerEl.textContent = '';
     dialogueEl.textContent = '';
     bgEl.onload = function () {
       if (token === renderToken) {
-        showText(entry, speakerEl, dialogueEl);
+        showText(entry, speakerEl, dialogueEl, index);
       }
     };
     bgEl.setAttribute('src', entry.bg);
   } else {
     bgEl.onload = null;
-    showText(entry, speakerEl, dialogueEl);
+    showText(entry, speakerEl, dialogueEl, index);
   }
 
   prevEl.className = index <= 0 ? 'disabled' : '';
@@ -376,6 +479,8 @@ audio.addEventListener('timeupdate', function () {
 stretchAudio.addEventListener('timeupdate', function () {
   if (currentTrackLimit !== null && stretchAudio.currentTime >= currentTrackLimit) {
     stretchAudio.pause();
+    document.getElementById('title-overlay').style.display = 'none';
+    resetTitleWords();
     isStretching = false;
     scriptStopped = true;
     currentTrackLimit = null;
